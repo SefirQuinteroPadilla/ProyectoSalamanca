@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rescate Ambiental Salamanca | Panel Interactivo</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Tailwind Configuration for Custom Palette -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        stone: {
+                            50: '#faf9f8', // Warm neutral background
+                            100: '#f5f4f1',
+                            800: '#44403c', // Main text
+                            900: '#292524', // Headings
+                        },
+                        emerald: {
+                            600: '#059669', // Calm accent
+                            700: '#047857', // Darker accent
+                            800: '#065f46',
+                        },
+                        amber: {
+                            100: '#fef3c7', // Highlight
+                            600: '#d97706',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* REQUIRED CHART CONTAINER STYLING */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 450px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+
+        /* Smooth fade for SPA transitions */
+        .fade-in {
+            animation: fadeIn 0.4s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f5f4f1; }
+        ::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a8a29e; }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 font-sans antialiased overflow-x-hidden flex flex-col min-h-screen">
+
+    <!-- Chosen Palette: Warm Neutrals (Stone) with Calm Green (Emerald) and Sand (Amber) accents to evoke nature, community, and calm harmony. -->
+    
+    <!-- Application Structure Plan: A Single Page Application (SPA) dashboard layout. 
+         Rationale: Instead of a linear report, a dashboard allows users (volunteers, evaluators) to instantly access the specific information they need. 
+         - 'Resumen' provides immediate context.
+         - 'Plan de Acción' translates the Gantt chart into an interactive timeline for operational clarity.
+         - 'Control de Calidad' groups scenarios and standards logically for risk management.
+         - 'Tecnologías' explains the tools used.
+         This structure facilitates non-linear exploration and active engagement with the project data. -->
+
+    <!-- Visualization & Content Choices: 
+         1. Goal: Inform about Objectives -> Method: Interactive HTML Grid Cards -> Interaction: Hover effects -> Justification: Breaks down dense text into digestible, visually appealing chunks.
+         2. Goal: Show Timeline (Gantt) -> Method: Chart.js Horizontal Floating Bar Chart -> Interaction: Tooltips with duration/details -> Justification: Provides a dynamic, visual representation of time without relying on static images or forbidden SVG/Mermaid.
+         3. Goal: Compare Scenarios -> Method: JS Toggle Switch + Dynamic Text -> Interaction: Click to flip between Best/Worst case -> Justification: Forces the user to actively consider contrasting outcomes, improving retention.
+         4. Goal: Organize Standards -> Method: Interactive list with hover states -> Interaction: Hover to reveal categorization -> Justification: Keeps the interface clean while providing necessary categorization metadata. 
+         CONFIRMING NO SVG/MERMAID used. -->
+
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <!-- Top Navigation -->
+    <header class="bg-white border-b border-stone-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center">
+                    <span class="text-2xl mr-2">🌿</span>
+                    <span class="font-bold text-xl text-emerald-800 tracking-tight">Salamanca Limpia</span>
+                </div>
+                <nav class="hidden md:flex space-x-8 items-center" id="desktop-nav">
+                    <button onclick="navigate('home')" class="nav-btn text-emerald-700 border-b-2 border-emerald-700 px-1 py-2 font-medium text-sm transition-colors">Inicio</button>
+                    <button onclick="navigate('plan')" class="nav-btn text-stone-500 hover:text-stone-800 px-1 py-2 font-medium text-sm transition-colors">Plan de Acción</button>
+                    <button onclick="navigate('control')" class="nav-btn text-stone-500 hover:text-stone-800 px-1 py-2 font-medium text-sm transition-colors">Control y Calidad</button>
+                    <button onclick="navigate('tech')" class="nav-btn text-stone-500 hover:text-stone-800 px-1 py-2 font-medium text-sm transition-colors">Tecnologías</button>
+                </nav>
+                <!-- Mobile menu button (simplified for single file) -->
+                <div class="flex items-center md:hidden">
+                    <select onchange="navigate(this.value)" class="bg-stone-100 border border-stone-300 text-stone-800 text-sm rounded-lg focus:ring-emerald-500 focus:border-emerald-500 block w-full p-2.5">
+                        <option value="home">Inicio / Resumen</option>
+                        <option value="plan">Plan de Acción (Gantt)</option>
+                        <option value="control">Control y Calidad</option>
+                        <option value="tech">Tecnologías</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 w-full">
+        
+        <!-- SECTION: HOME / RESUMEN -->
+        <section id="section-home" class="spa-section fade-in block">
+            <div class="text-center max-w-3xl mx-auto mb-12">
+                <h1 class="text-4xl font-extrabold text-stone-900 mb-4 tracking-tight">Rescate Ambiental de Puntos Críticos</h1>
+                <p class="text-lg text-stone-600 mb-8">Salamanca, Guanajuato. Un proyecto ciudadano para transformar espacios degradados en áreas limpias y seguras mediante la acción comunitaria.</p>
+                <button onclick="navigate('plan')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105">Explorar el Proyecto 🚀</button>
+            </div>
+
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 mb-8">
+                <h2 class="text-2xl font-bold text-stone-900 mb-4 border-l-4 border-emerald-600 pl-3">Contexto y Objetivos</h2>
+                <p class="text-stone-600 mb-6 leading-relaxed">
+                    <strong>Propósito de esta sección:</strong> Esta área establece los cimientos del proyecto. Aquí los usuarios y evaluadores encontrarán la justificación principal que motiva nuestra acción y los objetivos estructurados que guiarán nuestros esfuerzos durante los próximos meses. Es fundamental comprender el "por qué" antes de explorar el "cómo".
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 mt-8">
+                    <!-- Justification -->
+                    <div class="bg-stone-50 p-6 rounded-xl border border-stone-200 hover:shadow-md transition-shadow">
+                        <div class="text-3xl mb-3">⚠️</div>
+                        <h3 class="text-xl font-bold text-stone-800 mb-2">El Problema</h3>
+                        <p class="text-sm text-stone-600 leading-relaxed">
+                            La acumulación descontrolada de residuos sólidos en baldíos y esquinas de Salamanca genera focos de infección, propicia la fauna nociva y deteriora gravemente la imagen urbana, afectando la calidad de vida y la salud pública de los vecinos.
+                        </p>
+                    </div>
+                    <!-- Objective -->
+                    <div class="bg-emerald-50 p-6 rounded-xl border border-emerald-100 hover:shadow-md transition-shadow">
+                        <div class="text-3xl mb-3">🎯</div>
+                        <h3 class="text-xl font-bold text-emerald-900 mb-2">Objetivo General</h3>
+                        <p class="text-sm text-emerald-800 leading-relaxed">
+                            Implementar jornadas de limpieza comunitaria y sistemas de vigilancia vecinal para rescatar al menos tres puntos críticos en un periodo de tres meses (83 días operativos), fomentando la conciencia ambiental y la colaboración institucional.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: PLAN DE ACCIÓN (GANTT) -->
+        <section id="section-plan" class="spa-section fade-in hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 mb-8">
+                <h2 class="text-2xl font-bold text-stone-900 mb-4 border-l-4 border-emerald-600 pl-3">Plan de Trabajo Trimestral</h2>
+                <p class="text-stone-600 mb-8 leading-relaxed">
+                    <strong>Propósito de esta sección:</strong> Aquí transformamos la tabla de gestión de recursos en una visualización interactiva. Este gráfico de Gantt dinámico permite a los responsables y voluntarios comprender la temporalidad de las 6 actividades principales, la ruta crítica de 83 días y la interdependencia de las fases Inicial, de Desarrollo y de Consecución. Interaccione con las barras para ver los detalles de duración.
+                </p>
+
+                <!-- CHART CONTAINER - STRICT CONSTRAINTS -->
+                <div class="chart-container bg-stone-50 rounded-xl p-4 border border-stone-200">
+                    <canvas id="ganttChart"></canvas>
+                </div>
+                
+                <div class="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 bg-blue-50 border border-blue-100 rounded-lg text-center">
+                        <div class="font-bold text-blue-800 text-lg">26 Días</div>
+                        <div class="text-xs text-blue-600 uppercase font-bold tracking-wider mt-1">Fase Inicial</div>
+                        <div class="text-xs text-blue-700 mt-2">Diagnóstico y gestión de permisos oficiales.</div>
+                    </div>
+                    <div class="p-4 bg-emerald-50 border border-emerald-100 rounded-lg text-center">
+                        <div class="font-bold text-emerald-800 text-lg">31 Días</div>
+                        <div class="text-xs text-emerald-600 uppercase font-bold tracking-wider mt-1">Fase Desarrollo</div>
+                        <div class="text-xs text-emerald-700 mt-2">Convocatoria, talleres de logística.</div>
+                    </div>
+                    <div class="p-4 bg-amber-50 border border-amber-100 rounded-lg text-center">
+                        <div class="font-bold text-amber-800 text-lg">26 Días</div>
+                        <div class="text-xs text-amber-600 uppercase font-bold tracking-wider mt-1">Fase Consecución</div>
+                        <div class="text-xs text-amber-700 mt-2">Brigadas operativas y cierre sostenible.</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: CONTROL Y CALIDAD -->
+        <section id="section-control" class="spa-section fade-in hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 mb-8">
+                <h2 class="text-2xl font-bold text-stone-900 mb-4 border-l-4 border-emerald-600 pl-3">Medición y Corrección</h2>
+                <p class="text-stone-600 mb-8 leading-relaxed">
+                    <strong>Propósito de esta sección:</strong> El éxito del proyecto depende de la anticipación y la medición. Esta área permite explorar interactivamente los escenarios de riesgo planteados en la Fase 6 y revisar los 10 estándares de calidad. Utilice el interruptor para contrastar el mejor y peor panorama posible y entienda cómo responderemos ante ellos.
+                </p>
+
+                <!-- Scenarios Interactive Toggle -->
+                <div class="mb-12 bg-stone-50 p-6 rounded-xl border border-stone-200">
+                    <div class="flex flex-col sm:flex-row justify-between items-center mb-6">
+                        <h3 class="text-xl font-bold text-stone-800">Proyección de Escenarios</h3>
+                        <div class="mt-4 sm:mt-0 flex bg-stone-200 rounded-lg p-1 cursor-pointer select-none">
+                            <div id="btn-mejor" onclick="toggleScenario('mejor')" class="px-4 py-2 rounded-md text-sm font-bold transition-colors bg-emerald-600 text-white shadow">El Mejor Escenario</div>
+                            <div id="btn-peor" onclick="toggleScenario('peor')" class="px-4 py-2 rounded-md text-sm font-bold transition-colors text-stone-600 hover:bg-stone-300">El Peor Escenario</div>
+                        </div>
+                    </div>
+
+                    <div id="scenario-content" class="min-h-[150px] flex flex-col justify-center">
+                        <!-- Content injected via JS -->
+                    </div>
+                </div>
+
+                <!-- Standards Grid -->
+                <h3 class="text-xl font-bold text-stone-800 mb-6">10 Estándares de Seguimiento</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4" id="standards-container">
+                    <!-- Cards injected via JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION: TECNOLOGÍAS -->
+        <section id="section-tech" class="spa-section fade-in hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-stone-200 p-8 mb-8">
+                <h2 class="text-2xl font-bold text-stone-900 mb-4 border-l-4 border-emerald-600 pl-3">Tecnologías Emergentes</h2>
+                <p class="text-stone-600 mb-8 leading-relaxed">
+                    <strong>Propósito de esta sección:</strong> Para coordinar el rescate ambiental, la tecnología es nuestro principal puente. Aquí se detallan las dos herramientas digitales fundamentales seleccionadas para la gestión del proyecto, justificando su implementación mediante un análisis de sus ventajas operativas y sus posibles limitaciones en el contexto de Salamanca.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Tech 1 -->
+                    <div class="group bg-white border-2 border-blue-100 hover:border-blue-300 rounded-2xl p-6 transition-all duration-300 shadow-sm hover:shadow-md">
+                        <div class="flex items-center mb-4">
+                            <div class="text-4xl text-blue-600 mr-4">📱</div>
+                            <h3 class="text-2xl font-bold text-stone-800">Facebook</h3>
+                        </div>
+                        <p class="text-sm font-bold text-stone-500 uppercase tracking-wide mb-4">Rol: Difusión Masiva</p>
+                        <div class="space-y-4">
+                            <div class="bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                                <strong class="text-emerald-800 block text-sm mb-1">👍 Ventaja Principal</strong>
+                                <span class="text-stone-600 text-sm">Amplio alcance de comunicación. Permite compartir información rápidamente con un gran número de vecinos, recibir retroalimentación y medir el alcance mediante "Estadísticas de la página".</span>
+                            </div>
+                            <div class="bg-amber-50 p-3 rounded-lg border border-amber-100">
+                                <strong class="text-amber-800 block text-sm mb-1">👎 Desventaja / Riesgo</strong>
+                                <span class="text-stone-600 text-sm">Dependencia total de conexión a internet por parte de la comunidad. La información crucial puede perderse en el "feed" si no se invierte en posicionamiento o segmentación adecuada.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tech 2 -->
+                    <div class="group bg-white border-2 border-emerald-100 hover:border-emerald-300 rounded-2xl p-6 transition-all duration-300 shadow-sm hover:shadow-md">
+                        <div class="flex items-center mb-4">
+                            <div class="text-4xl text-emerald-500 mr-4">💬</div>
+                            <h3 class="text-2xl font-bold text-stone-800">WhatsApp Business</h3>
+                        </div>
+                        <p class="text-sm font-bold text-stone-500 uppercase tracking-wide mb-4">Rol: Coordinación Operativa</p>
+                        <div class="space-y-4">
+                            <div class="bg-emerald-50 p-3 rounded-lg border border-emerald-100">
+                                <strong class="text-emerald-800 block text-sm mb-1">👍 Ventaja Principal</strong>
+                                <span class="text-stone-600 text-sm">Comunicación inmediata, directa y organizada. Sus herramientas como mensajes automáticos y etiquetas permiten agilizar la logística con los voluntarios en tiempo real durante las brigadas.</span>
+                            </div>
+                            <div class="bg-amber-50 p-3 rounded-lg border border-amber-100">
+                                <strong class="text-amber-800 block text-sm mb-1">👎 Desventaja / Riesgo</strong>
+                                <span class="text-stone-600 text-sm">Puede volverse invasivo si no se establecen horarios de atención claros. Requiere gestión constante para evitar saturación de mensajes y desorganización en grupos masivos.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-stone-900 text-stone-400 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 text-center text-sm">
+            <p>Proyecto Final - Módulo 23 - Sefir Quintero</p>
+            <p class="mt-2 text-stone-500">Diseñado para facilitar la exploración de información ambiental mediante estructuras interactivas.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            // Update nav styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-emerald-700', 'border-b-2', 'border-emerald-700');
+                btn.classList.add('text-stone-500');
+            });
+            
+            const activeBtn = Array.from(document.querySelectorAll('.nav-btn')).find(btn => btn.getAttribute('onclick').includes(sectionId));
+            if(activeBtn) {
+                activeBtn.classList.remove('text-stone-500');
+                activeBtn.classList.add('text-emerald-700', 'border-b-2', 'border-emerald-700');
+            }
+
+            // Hide all sections, show target
+            document.querySelectorAll('.spa-section').forEach(sec => {
+                sec.classList.add('hidden');
+                sec.classList.remove('block');
+            });
+            document.getElementById('section-' + sectionId).classList.remove('hidden');
+            document.getElementById('section-' + sectionId).classList.add('block');
+
+            // Render chart if navigating to plan for the first time
+            if (sectionId === 'plan' && !window.ganttRendered) {
+                renderGanttChart();
+                window.ganttRendered = true;
+            }
+        }
+
+        // --- Scenarios Logic ---
+        const scenarios = {
+            mejor: {
+                title: "Alta participación y recolección total",
+                desc: "Asistencia masiva de voluntarios y limpieza del 100% de los puntos críticos de Salamanca con apoyo municipal.",
+                sol: "Institucionalizar las brigadas de forma mensual y gestionar botes de basura fijos con el municipio mediante reconocimientos públicos.",
+                icon: "🌟",
+                color: "emerald"
+            },
+            peor: {
+                title: "Baja asistencia y falta de transporte",
+                desc: "Poca asistencia de voluntarios y el ayuntamiento no envía los camiones recolectores prometidos.",
+                sol: "Reajustar el calendario, buscar patrocinio de empresas locales para incentivos y alquilar transporte privado de basura.",
+                icon: "🚨",
+                color: "amber"
+            }
+        };
+
+        function toggleScenario(type) {
+            const btnMejor = document.getElementById('btn-mejor');
+            const btnPeor = document.getElementById('btn-peor');
+            const content = document.getElementById('scenario-content');
+
+            if (type === 'mejor') {
+                btnMejor.className = "px-4 py-2 rounded-md text-sm font-bold transition-colors bg-emerald-600 text-white shadow";
+                btnPeor.className = "px-4 py-2 rounded-md text-sm font-bold transition-colors text-stone-600 hover:bg-stone-300";
+            } else {
+                btnPeor.className = "px-4 py-2 rounded-md text-sm font-bold transition-colors bg-amber-600 text-white shadow";
+                btnMejor.className = "px-4 py-2 rounded-md text-sm font-bold transition-colors text-stone-600 hover:bg-stone-300";
+            }
+
+            const data = scenarios[type];
+            const colorClass = data.color === 'emerald' ? 'text-emerald-700' : 'text-amber-700';
+            const bgClass = data.color === 'emerald' ? 'bg-emerald-100' : 'bg-amber-100';
+
+            content.innerHTML = `
+                <div class="flex flex-col md:flex-row gap-6 animate-[fadeIn_0.3s_ease-in-out]">
+                    <div class="flex-1 bg-white p-5 rounded-lg shadow-sm border border-stone-100">
+                        <div class="text-3xl mb-2">${data.icon}</div>
+                        <h4 class="font-bold text-stone-800 mb-2">${data.title}</h4>
+                        <p class="text-sm text-stone-600">${data.desc}</p>
+                    </div>
+                    <div class="flex-1 ${bgClass} p-5 rounded-lg shadow-sm border border-white">
+                        <h4 class="font-bold ${colorClass} mb-2 flex items-center"><span class="mr-2">💡</span> Plan de Acción / Mantenimiento</h4>
+                        <p class="text-sm text-stone-700">${data.sol}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Initialize default scenario
+        toggleScenario('mejor');
+
+        // --- Standards Logic ---
+        const standards = [
+            { name: "Participación", icon: "👥", type: "Cantidad", detail: "Mínimo 20 voluntarios/jornada" },
+            { name: "Alcance", icon: "📍", type: "Cantidad", detail: "100% puntos limpios" },
+            { name: "Puntualidad", icon: "⏱️", type: "Tiempo", detail: "Apego al Gantt" },
+            { name: "Difusión", icon: "📢", type: "Cantidad", detail: "100 interacciones en FB" },
+            { name: "Seguridad", icon: "🛡️", type: "Calidad", detail: "0 accidentes" },
+            { name: "Efectividad", icon: "⚖️", type: "Cantidad", detail: "500 kg recolectados" },
+            { name: "Sustentabilidad", icon: "♻️", type: "Calidad", detail: "50% reciclable separado" },
+            { name: "Atención", icon: "📞", type: "Tiempo", detail: "Respuesta < 12h en WA" },
+            { name: "Legalidad", icon: "📜", type: "Calidad", detail: "Permisos municipales vigentes" },
+            { name: "Finanzas", icon: "💰", type: "Finanzas", detail: "100% donaciones aplicadas" }
+        ];
+
+        const stdContainer = document.getElementById('standards-container');
+        standards.forEach((std, index) => {
+            const div = document.createElement('div');
+            div.className = "group relative bg-white border border-stone-200 p-4 rounded-xl hover:border-emerald-400 hover:shadow-md transition-all cursor-default overflow-hidden";
+            div.innerHTML = `
+                <div class="text-center transition-transform duration-300 group-hover:-translate-y-1">
+                    <div class="text-2xl mb-1">${std.icon}</div>
+                    <div class="font-bold text-stone-800 text-sm">${std.name}</div>
+                </div>
+                <div class="absolute inset-0 bg-emerald-700 text-white p-3 flex flex-col justify-center items-center text-center opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <span class="text-[10px] uppercase tracking-wider font-bold text-emerald-200 mb-1">${std.type}</span>
+                    <span class="text-xs leading-tight">${std.detail}</span>
+                </div>
+            `;
+            stdContainer.appendChild(div);
+        });
+
+        // --- Chart.js Logic (Gantt Chart) ---
+        function renderGanttChart() {
+            const ctx = document.getElementById('ganttChart').getContext('2d');
+            
+            // Data based on the 83-day schedule
+            const data = {
+                labels: [
+                    '1. Diagnóstico', 
+                    '2. Permisos', 
+                    '3. Convocatoria', 
+                    '4. Capacitación', 
+                    '5. Brigadas', 
+                    '6. Cierre'
+                ],
+                datasets: [{
+                    label: 'Cronograma del Proyecto (Días)',
+                    // Format: [Start Day, End Day]
+                    data: [
+                        [0, 12],   // Act 1
+                        [14, 26],  // Act 2
+                        [28, 47],  // Act 3
+                        [49, 61],  // Act 4
+                        [63, 82],  // Act 5
+                        [84, 89]   // Act 6
+                    ],
+                    backgroundColor: [
+                        '#3b82f6', // Fase 1
+                        '#3b82f6',
+                        '#10b981', // Fase 2
+                        '#10b981',
+                        '#f59e0b', // Fase 3
+                        '#f59e0b'
+                    ],
+                    borderWidth: 0,
+                    borderRadius: 6,
+                    barPercentage: 0.6
+                }]
+            };
+
+            const config = {
+                type: 'bar',
+                data: data,
+                options: {
+                    indexAxis: 'y', // Makes it horizontal
+                    responsive: true,
+                    maintainAspectRatio: false, // REQUIRED to obey CSS container height
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const raw = context.raw;
+                                    const duration = raw[1] - raw[0];
+                                    return `Duración: ${duration} Días operativos`;
+                                }
+                            },
+                            backgroundColor: 'rgba(41, 37, 36, 0.9)',
+                            padding: 12,
+                            titleFont: { size: 14, family: 'sans-serif' },
+                            bodyFont: { size: 13, family: 'sans-serif' }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            min: 0,
+                            max: 90,
+                            title: {
+                                display: true,
+                                text: 'Línea de Tiempo (Día 0 a Día 90)',
+                                color: '#78716c',
+                                font: { weight: 'bold' }
+                            },
+                            grid: {
+                                color: '#e7e5e4',
+                                drawBorder: false
+                            }
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: {
+                                color: '#44403c',
+                                font: { weight: '500' }
+                            }
+                        }
+                    }
+                }
+            };
+
+            new Chart(ctx, config);
+        }
+    </script>
+</body>
+</html>
